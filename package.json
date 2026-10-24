@@ -1,16 +1,16 @@
 {
   "name": "@searlo/ai-sdk",
-  "version": "0.1.0",
-  "description": "Searlo tools for the Vercel AI SDK. Live search results as clean JSON: web, news, maps, full results pages and AI answers.",
+  "version": "0.2.0",
+  "description": "Searlo tools for the Vercel AI SDK. Live search results as clean JSON: web, news, maps, full results pages with AI overviews, and AI answers from ChatGPT, Gemini, Copilot and more.",
   "license": "MIT",
   "author": "Searlo <hello@searlo.tech>",
   "homepage": "https://searlo.tech",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/eCodeVoyager/searlo-ai-sdk.git"
+    "url": "git+https://github.com/searlo/searlo-ai-sdk.git"
   },
   "bugs": {
-    "url": "https://github.com/eCodeVoyager/searlo-ai-sdk/issues"
+    "url": "https://github.com/searlo/searlo-ai-sdk/issues"
   },
   "keywords": [
     "ai",
@@ -23,7 +23,11 @@
     "news",
     "maps",
     "ai-answers",
-    "searlo"
+    "searlo",
+    "serp",
+    "google-search",
+    "ai-overview",
+    "tool-calling"
   ],
   "type": "module",
   "main": "./dist/index.cjs",

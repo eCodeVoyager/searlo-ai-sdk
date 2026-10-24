@@ -65,12 +65,24 @@ const MAPS = {
   ],
 };
 
+// The results page's own shape: organic results and ads carry `url`, not `link`.
 const SERP = {
   success: true,
   searchParameters: { q: 'best crm', type: 'serp' },
-  organic: WEB.organic,
+  organic: [
+    {
+      position: 1,
+      title: 'The 10 best CRMs for startups',
+      url: 'https://example.com/best-crm',
+      displayedUrl: 'example.com',
+      domain: 'example.com',
+      snippet: 'We compared pricing and setup time.',
+      date: '2026-09-12',
+      page: 1,
+    },
+  ],
   videos: [],
-  ads: [{ title: 'Ad', link: 'https://ads.example.com' }],
+  ads: [{ title: 'Ad', url: 'https://ads.example.com' }],
   peopleAlsoAsk: [{ question: 'What is a CRM?' }],
   relatedSearches: [{ query: 'free crm' }],
   knowledgeGraph: null,
@@ -344,29 +356,46 @@ describe('searloResultsPage', () => {
       query: 'best crm',
       country: 'DE',
       language: 'de',
-      device: 'mobile',
     });
     const req = lastRequest(fetch);
     expect(req.url.pathname).toBe('/api/v1/search/serp');
-    expect(req.params).toEqual({ q: 'best crm', gl: 'de', hl: 'de', device: 'mobile' });
+    expect(req.params).toEqual({ q: 'best crm', gl: 'de', hl: 'de' });
     expect(out).toEqual({
       query: 'best crm',
       organic: [
         {
           position: 1,
           title: 'The 10 best CRMs for startups',
-          link: 'https://example.com/best-crm',
+          url: 'https://example.com/best-crm',
+          domain: 'example.com',
           snippet: 'We compared pricing and setup time.',
           date: '2026-09-12',
         },
       ],
       aiOverview: { text: 'A CRM is...' },
-      ads: [{ title: 'Ad', link: 'https://ads.example.com' }],
+      ads: [{ title: 'Ad', url: 'https://ads.example.com' }],
       peopleAlsoAsk: [{ question: 'What is a CRM?' }],
       relatedSearches: [{ query: 'free crm' }],
       videos: [],
       knowledgeGraph: null,
     });
+  });
+});
+
+describe('searloResultsPage AI overview', () => {
+  it('the model can skip the AI overview', async () => {
+    const fetch = mockFetch(200, SERP);
+    await run(searloResultsPage({ apiKey: 'sk_test', fetch }), { query: 'q', aiOverview: false });
+    expect(lastRequest(fetch).params).toEqual({ q: 'q', aioverview: 'false' });
+  });
+
+  it('the developer can switch it off by default, and the model can still ask for it', async () => {
+    const fetch = mockFetch(200, SERP);
+    const t = searloResultsPage({ apiKey: 'sk_test', fetch, aiOverview: false });
+    await run(t, { query: 'q' });
+    expect(lastRequest(fetch).params).toEqual({ q: 'q', aioverview: 'false' });
+    await run(t, { query: 'q', aiOverview: true });
+    expect(lastRequest(fetch).params).toEqual({ q: 'q' });
   });
 });
 
@@ -400,6 +429,8 @@ describe('searloAiAnswer', () => {
       safeParse: (v: unknown) => { success: boolean };
     };
     expect(schema.safeParse({ query: 'q', engine: 'bard' }).success).toBe(false);
+    // Switched off on the API, so not offered to the model.
+    expect(schema.safeParse({ query: 'q', engine: 'perplexity' }).success).toBe(false);
   });
 
   it('falls back to the plain answer when there is no markdown', async () => {

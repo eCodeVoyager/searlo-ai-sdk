@@ -70,7 +70,7 @@ export async function searloGet<T = Record<string, unknown>>(
   const apiKey = options.apiKey ?? readEnvKey();
   if (!apiKey) {
     throw new SearloError(
-      'No Searlo API key. Pass apiKey or set the SEARLO_API_KEY environment variable. Get a key at https://searlo.tech',
+      'No Searlo API key. Pass apiKey or set the SEARLO_API_KEY environment variable. Get a key at https://dashboard.searlo.tech/auth',
     );
   }
 

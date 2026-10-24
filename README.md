@@ -10,7 +10,7 @@ Five tools: web search, news, maps, the full results page, and AI answers with t
 npm install @searlo/ai-sdk ai zod
 ```
 
-Get an API key at [searlo.tech](https://searlo.tech). A new account comes with 3,000 free credits and no card is needed. Set it as `SEARLO_API_KEY`, or pass `apiKey` to any tool.
+Get an API key at [dashboard.searlo.tech](https://dashboard.searlo.tech/auth). New accounts get free credits and no card is needed. Set it as `SEARLO_API_KEY`, or pass `apiKey` to any tool.
 
 ## Quick start
 
@@ -43,31 +43,36 @@ const result = await generateText({
 
 ## Tools
 
-| Tool | What the model gets back | Endpoint | Credits |
-|---|---|---|---|
-| `searloSearch()` | Web results: position, title, link, snippet, date | `GET /search/web` | 1 |
-| `searloNews()` | News articles: headline, link, snippet, publisher, date | `GET /search/news` | 1 |
-| `searloMaps()` | Places: name, address, rating, review count, price level, category, phone, website, opening state, coordinates | `GET /search/maps` | 1 |
-| `searloResultsPage()` | The full results page: organic results, AI overview, ads, related questions, related searches, videos, knowledge panel | `GET /search/serp` | 3 per page |
-| `searloAiAnswer()` | An AI engine's answer, the sources it cited, and the cited domains | `GET /search/ai` | per engine, below |
+| Tool | What the model gets back | Endpoint |
+|---|---|---|
+| `searloSearch()` | Web results: position, title, link, snippet, date | `GET /search/web` |
+| `searloNews()` | News articles: headline, link, snippet, publisher, date | `GET /search/news` |
+| `searloMaps()` | Places: name, address, rating, review count, price level, category, phone, website, opening state, coordinates | `GET /search/maps` |
+| `searloResultsPage()` | The full results page: organic results (position, title, url, domain, snippet, date), AI overview, ads, related questions, related searches, videos, knowledge panel | `GET /search/serp` |
+| `searloAiAnswer()` | An AI engine's answer, the pages it cited, and the cited domains | `GET /search/ai` |
+
+Each tool call is one API call, billed in Searlo credits on your account. Credits per call: [searlo.tech/pricing](https://searlo.tech/pricing). Failed calls are refunded.
 
 What the model can set:
 
 - `searloSearch`, `searloNews`: `query`, `num` (1 to 10), `page`, `country` (two-letter code), `language`.
 - `searloMaps`: `query` (what and where), `num` (1 to 20), `page`, `country`, `language`, `latitude`, `longitude`.
-- `searloResultsPage`: `query`, `country`, `language`, `device` (`desktop`, `mobile` or `tablet`), `page`.
+- `searloResultsPage`: `query`, `country`, `language`, `page`, `aiOverview` (default `true`; a page whose overview has to be rendered costs more credits, so the model can turn it off when it only needs the other sections). Set the default with `searloResultsPage({ aiOverview: false })`.
 - `searloAiAnswer`: `query`, and optionally `engine`.
+
+`country` is a two-letter code. City- and state-level locations are not available; for maps, put the city in the query.
 
 ### AI answer engines
 
-| `engine` | Credits per answer |
+| `engine` | Engine |
 |---|---|
-| `chatgpt` (default) | 8 |
-| `perplexity` | 2 |
-| `copilot` | 8 |
-| `gemini` | 4 |
-| `aimode` (AI Mode) | 5 |
-| `grok` | 6 |
+| `chatgpt` (default) | ChatGPT |
+| `gemini` | Gemini |
+| `copilot` | Microsoft Copilot |
+| `aimode` | Google AI Mode |
+| `grok` | Grok |
+
+Perplexity is not offered: it is switched off on the Searlo API. Credits per answer: [searlo.tech/pricing](https://searlo.tech/pricing).
 
 Pin the default with `searloAiAnswer({ engine: 'gemini' })`. The model can still pick another engine from the list. An engine that is switched off is refused without charge. AI answers take longer than searches, often 20 to 70 seconds, so the tool waits up to 150 seconds by default.
 
@@ -79,13 +84,13 @@ Every tool factory takes the same options:
 searloSearch({
   apiKey: 'sk_...',               // default: process.env.SEARLO_API_KEY
   baseURL: 'https://api.searlo.tech/api/v1',
-  timeoutMs: 30_000,              // per tool: 30 s search and news, 60 s maps, 90 s results page, 150 s AI answers
+  timeoutMs: 30_000,              // per tool: 30 s search and news, 60 s maps, 120 s results page, 150 s AI answers
   headers: { 'x-request-source': 'my-app' },
   fetch: customFetch,             // for tests or custom runtimes
 });
 ```
 
-`searloTools(options)` passes the same options to all five tools; `engine` there sets the AI answer default.
+`searloTools(options)` passes the same options to all five tools; `engine` there sets the AI answer default and `aiOverview` the results page default.
 
 ## Errors
 
@@ -93,9 +98,10 @@ A failed call throws `SearloError` with `status`, `code` and `retryable`. Inside
 
 ## Prices and speed
 
-- Credits cost from $0.80 per 1,000 (5,000 credits for $3.99) down to $0.20 per 1,000 on the largest pack. Current prices: [searlo.tech/pricing](https://searlo.tech/pricing).
+- Credits per call and pack prices: [searlo.tech/pricing](https://searlo.tech/pricing).
 - Web search answers in about 1 second at the median (p90 about 2.5 seconds, measured September 2026).
+- API reference: [searlo.tech/docs](https://searlo.tech/docs).
 
 ## License
 
-MIT
+MIT. Searlo is independent and not affiliated with Google, OpenAI, Microsoft or xAI.

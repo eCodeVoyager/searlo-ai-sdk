@@ -7,13 +7,25 @@ export interface SearloToolOptions extends SearloClientOptions {
   timeoutMs?: number;
 }
 
-/** AI answer engines the API accepts. Price and availability differ per engine. */
-export const SEARLO_AI_ENGINES = ['chatgpt', 'perplexity', 'copilot', 'gemini', 'aimode', 'grok'] as const;
+/**
+ * AI answer engines the Searlo API serves. Perplexity is not listed: it is
+ * switched off on the API. The live list is GET /search/capabilities.
+ */
+export const SEARLO_AI_ENGINES = ['chatgpt', 'gemini', 'copilot', 'aimode', 'grok'] as const;
 export type SearloAiEngine = (typeof SEARLO_AI_ENGINES)[number];
 
 export interface SearloAiAnswerOptions extends SearloToolOptions {
   /** Engine used when the model does not pick one. Default `chatgpt`. */
   engine?: SearloAiEngine;
+}
+
+export interface SearloResultsPageOptions extends SearloToolOptions {
+  /**
+   * Include the AI overview when the model does not say. Default `true`. A
+   * page whose overview has to be rendered costs more credits
+   * (https://searlo.tech/pricing); set `false` to skip it by default.
+   */
+  aiOverview?: boolean;
 }
 
 type Item = Record<string, unknown>;
@@ -52,8 +64,8 @@ export interface SearloResultsPageInput {
   query: string;
   country?: string;
   language?: string;
-  device?: 'desktop' | 'mobile' | 'tablet';
   page?: number;
+  aiOverview?: boolean;
 }
 export interface SearloResultsPageOutput {
   query: string;
@@ -93,6 +105,8 @@ function list(body: Item, key: string, fields: readonly string[]): Item[] {
 }
 
 const WEB_FIELDS = ['position', 'title', 'link', 'snippet', 'date'] as const;
+// The results page gives each organic result's address as `url`, not `link`.
+const SERP_ORGANIC_FIELDS = ['position', 'title', 'url', 'domain', 'snippet', 'date'] as const;
 const NEWS_FIELDS = ['position', 'title', 'link', 'snippet', 'source', 'date'] as const;
 const PLACE_FIELDS = [
   'position',
@@ -114,7 +128,7 @@ const country = z
   .string()
   .length(2)
   .optional()
-  .describe('Two-letter country code for the results, for example "us" or "de".');
+  .describe('Two-letter country code for the results, for example "us" or "de". Country only: no city or state.');
 const language = z
   .string()
   .min(2)
@@ -124,7 +138,8 @@ const language = z
 const page = z.number().int().min(1).max(100).optional().describe('Results page, starting at 1.');
 
 /**
- * Web search: organic results with title, link and snippet. 1 credit per call.
+ * Web search: organic results with title, link and snippet. One API call,
+ * billed in Searlo credits (https://searlo.tech/pricing).
  */
 export function searloSearch(options: SearloToolOptions = {}): Tool<SearloSearchInput, SearloSearchOutput> {
   return tool({
@@ -153,7 +168,7 @@ export function searloSearch(options: SearloToolOptions = {}): Tool<SearloSearch
 }
 
 /**
- * News search: headline, link, snippet, publisher and date. 1 credit per call.
+ * News search: headline, link, snippet, publisher and date. One API call.
  */
 export function searloNews(options: SearloToolOptions = {}): Tool<SearloNewsInput, SearloNewsOutput> {
   return tool({
@@ -179,7 +194,7 @@ export function searloNews(options: SearloToolOptions = {}): Tool<SearloNewsInpu
 
 /**
  * Maps search: local businesses with address, rating, phone, website and
- * coordinates. 1 credit per call.
+ * coordinates. One API call.
  */
 export function searloMaps(options: SearloToolOptions = {}): Tool<SearloMapsInput, SearloMapsOutput> {
   return tool({
@@ -215,11 +230,13 @@ export function searloMaps(options: SearloToolOptions = {}): Tool<SearloMapsInpu
 
 /**
  * The full results page: organic results plus the AI overview, ads, related
- * questions, related searches, videos and knowledge panel. 3 credits per page.
+ * questions, related searches, videos and knowledge panel. One API call per
+ * page; more credits when the AI overview has to be rendered.
  */
 export function searloResultsPage(
-  options: SearloToolOptions = {},
+  options: SearloResultsPageOptions = {},
 ): Tool<SearloResultsPageInput, SearloResultsPageOutput> {
+  const { aiOverview: defaultOverview = true, ...client } = options;
   return tool({
     description:
       'Get the full search results page for a query as JSON: organic results, the AI overview, ads, related questions, related searches, videos and the knowledge panel. Use it when you need more than the organic links.',
@@ -227,11 +244,13 @@ export function searloResultsPage(
       query: z.string().min(1).max(400).describe('The search query, as a person would type it.'),
       country,
       language,
-      device: z
-        .enum(['desktop', 'mobile', 'tablet'])
-        .optional()
-        .describe('Device the page is fetched for. Default desktop.'),
       page,
+      aiOverview: z
+        .boolean()
+        .optional()
+        .describe(
+          `Include the AI overview. Default ${defaultOverview}. Set false when you only need the other sections; it costs less.`,
+        ),
     }),
     execute: async (input, { abortSignal }): Promise<SearloResultsPageOutput> => {
       const body = await searloGet<Item>(
@@ -240,14 +259,15 @@ export function searloResultsPage(
           q: input.query,
           gl: input.country?.toLowerCase(),
           hl: input.language?.toLowerCase(),
-          device: input.device,
           page: input.page,
+          // On by default on the API; sent only to switch it off.
+          aioverview: (input.aiOverview ?? defaultOverview) ? undefined : false,
         },
-        { ...options, timeoutMs: options.timeoutMs ?? 90_000, abortSignal },
+        { ...client, timeoutMs: client.timeoutMs ?? 120_000, abortSignal },
       );
       return {
         query: input.query,
-        organic: list(body, 'organic', WEB_FIELDS),
+        organic: list(body, 'organic', SERP_ORGANIC_FIELDS),
         aiOverview: body.aioverview ?? null,
         ads: body.ads ?? [],
         peopleAlsoAsk: body.peopleAlsoAsk ?? [],
@@ -260,8 +280,9 @@ export function searloResultsPage(
 }
 
 /**
- * Ask an AI answer engine (ChatGPT, Perplexity, Copilot, Gemini, AI Mode or
- * Grok) and get its answer with the sources it cited. Priced per engine.
+ * Ask an AI answer engine (ChatGPT, Gemini, Microsoft Copilot, Google AI Mode
+ * or Grok) and get its answer with the sources it cited. Billed per answer
+ * (https://searlo.tech/pricing).
  */
 export function searloAiAnswer(options: SearloAiAnswerOptions = {}): Tool<SearloAiAnswerInput, SearloAiAnswerOutput> {
   const defaultEngine = options.engine ?? 'chatgpt';
@@ -290,20 +311,23 @@ export function searloAiAnswer(options: SearloAiAnswerOptions = {}): Tool<Searlo
   });
 }
 
+/** Options for {@link searloTools}: shared client options plus each tool's default. */
+export type SearloToolsOptions = SearloAiAnswerOptions & Pick<SearloResultsPageOptions, 'aiOverview'>;
+
 /** All five Searlo tools, ready to pass as `tools` to `generateText` or `streamText`. */
-export function searloTools(options: SearloAiAnswerOptions = {}): {
+export function searloTools(options: SearloToolsOptions = {}): {
   searloSearch: Tool<SearloSearchInput, SearloSearchOutput>;
   searloNews: Tool<SearloNewsInput, SearloNewsOutput>;
   searloMaps: Tool<SearloMapsInput, SearloMapsOutput>;
   searloResultsPage: Tool<SearloResultsPageInput, SearloResultsPageOutput>;
   searloAiAnswer: Tool<SearloAiAnswerInput, SearloAiAnswerOutput>;
 } {
-  const { engine, ...shared } = options;
+  const { engine, aiOverview, ...shared } = options;
   return {
     searloSearch: searloSearch(shared),
     searloNews: searloNews(shared),
     searloMaps: searloMaps(shared),
-    searloResultsPage: searloResultsPage(shared),
+    searloResultsPage: searloResultsPage({ ...shared, aiOverview }),
     searloAiAnswer: searloAiAnswer({ ...shared, engine }),
   };
 }
