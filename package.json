@@ -7,10 +7,10 @@
   "homepage": "https://searlo.tech",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/searlo/searlo-ai-sdk.git"
+    "url": "git+https://github.com/eCodeVoyager/searlo-ai-sdk.git"
   },
   "bugs": {
-    "url": "https://github.com/searlo/searlo-ai-sdk/issues"
+    "url": "https://github.com/eCodeVoyager/searlo-ai-sdk/issues"
   },
   "keywords": [
     "ai",
