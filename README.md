@@ -69,10 +69,8 @@ What the model can set:
 | `chatgpt` (default) | ChatGPT |
 | `gemini` | Gemini |
 | `copilot` | Microsoft Copilot |
-| `aimode` | Google AI Mode |
-| `grok` | Grok |
 
-Perplexity is not offered: it is switched off on the Searlo API. Credits per answer: [searlo.tech/pricing](https://searlo.tech/pricing).
+Credits per answer: [searlo.tech/pricing](https://searlo.tech/pricing).
 
 Pin the default with `searloAiAnswer({ engine: 'gemini' })`. The model can still pick another engine from the list. An engine that is switched off is refused without charge. AI answers take longer than searches, often 20 to 70 seconds, so the tool waits up to 150 seconds by default.
 
@@ -104,4 +102,4 @@ A failed call throws `SearloError` with `status`, `code` and `retryable`. Inside
 
 ## License
 
-MIT. Searlo is independent and not affiliated with Google, OpenAI, Microsoft or xAI.
+MIT. Searlo is independent and not affiliated with OpenAI, Google or Microsoft.

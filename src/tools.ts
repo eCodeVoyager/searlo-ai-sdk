@@ -8,10 +8,10 @@ export interface SearloToolOptions extends SearloClientOptions {
 }
 
 /**
- * AI answer engines the Searlo API serves. Perplexity is not listed: it is
- * switched off on the API. The live list is GET /search/capabilities.
+ * AI answer engines the Searlo API serves today. The live list is
+ * GET /search/capabilities.
  */
-export const SEARLO_AI_ENGINES = ['chatgpt', 'gemini', 'copilot', 'aimode', 'grok'] as const;
+export const SEARLO_AI_ENGINES = ['chatgpt', 'gemini', 'copilot'] as const;
 export type SearloAiEngine = (typeof SEARLO_AI_ENGINES)[number];
 
 export interface SearloAiAnswerOptions extends SearloToolOptions {
@@ -280,8 +280,8 @@ export function searloResultsPage(
 }
 
 /**
- * Ask an AI answer engine (ChatGPT, Gemini, Microsoft Copilot, Google AI Mode
- * or Grok) and get its answer with the sources it cited. Billed per answer
+ * Ask an AI answer engine (ChatGPT, Gemini or Microsoft Copilot) and get its
+ * answer with the sources it cited. Billed per answer
  * (https://searlo.tech/pricing).
  */
 export function searloAiAnswer(options: SearloAiAnswerOptions = {}): Tool<SearloAiAnswerInput, SearloAiAnswerOutput> {
